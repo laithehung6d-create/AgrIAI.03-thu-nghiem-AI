@@ -1,0 +1,4 @@
+# Phần phụ trợ cho chạy YOLO riêng trên máy tính có weights.
+# Không cần cài gói này khi chỉ dùng Roboflow Universe trên Streamlit Cloud.
+-r requirements.txt
+ultralytics>=8.2,<9
