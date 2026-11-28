@@ -1,5 +1,8 @@
 from __future__ import annotations
-
+from inference_sdk import (
+    InferenceHTTPClient,
+    InferenceConfiguration
+)
 import hashlib
 import io
 import json
