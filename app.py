@@ -15,6 +15,23 @@ import unicodedata
 import tempfile
 import uuid
 import zipfile
+
+@st.cache_resource
+def get_roboflow_client():
+
+    api_key = st.secrets["ROBOFLOW_API_KEY"]
+
+    client = InferenceHTTPClient(
+        api_url="https://serverless.roboflow.com",
+        api_key=api_key
+    ).configure(
+        InferenceConfiguration(
+            api_key_transport="header"
+        )
+    )
+
+    return client
+
 from contextlib import contextmanager
 from datetime import datetime
 from pathlib import PurePosixPath
