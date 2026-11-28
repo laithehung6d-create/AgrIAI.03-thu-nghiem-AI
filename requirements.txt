@@ -2,3 +2,4 @@ streamlit>=1.36,<2
 pandas>=2.0,<4
 Pillow>=10.0,<13
 inference-sdk>=1.5.0,<2
+inference-sdk
