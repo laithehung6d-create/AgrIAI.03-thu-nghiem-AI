@@ -652,14 +652,19 @@ def get_roboflow_api_key() -> Optional[str]:
 
 
 @st.cache_resource(show_spinner=False)
-def load_roboflow_client(api_key: str):
+def load_roboflow_client(api_key: str, confidence_threshold: float):
     from inference_sdk import InferenceHTTPClient, InferenceConfiguration
     client = InferenceHTTPClient(
         api_url=ROBOFLOW_API_URL,
         api_key=api_key,
     )
+    # Gửi ngưỡng tin cậy tới cả máy chủ Roboflow, không chỉ lọc ở giao diện.
     # Giữ API key trong header, không đưa khóa lên query string.
-    return client.configure(InferenceConfiguration(api_key_transport="header"))
+    configuration = InferenceConfiguration(
+        api_key_transport="header",
+        confidence_threshold=float(confidence_threshold),
+    )
+    return client.configure(configuration)
 
 
 def run_roboflow_aphid_model(image: Image.Image, confidence_threshold: float):
@@ -667,7 +672,7 @@ def run_roboflow_aphid_model(image: Image.Image, confidence_threshold: float):
     api_key = get_roboflow_api_key()
     if not api_key:
         raise RuntimeError("Chưa cấu hình ROBOFLOW_API_KEY trong Streamlit Secrets.")
-    client = load_roboflow_client(api_key)
+    client = load_roboflow_client(api_key, confidence_threshold)
     result = client.infer(image.convert("RGB"), model_id=ROBOFLOW_MODEL_ID)
     predictions = result.get("predictions", []) if isinstance(result, dict) else []
     if not isinstance(predictions, list):
@@ -709,11 +714,18 @@ def run_roboflow_aphid_model(image: Image.Image, confidence_threshold: float):
         draw.rectangle(text_box, fill=(255, 50, 50))
         draw.text((x1, max(0, y1 - 18)), caption, fill=(255, 255, 255))
 
-    note = "Mô hình thử nghiệm từ Roboflow Universe; cần kiểm tra khung đánh dấu bằng mắt."
+    note = (
+        "Mô hình thử nghiệm từ Roboflow Universe; cần kiểm tra khung đánh dấu bằng mắt. "
+        f"Dịch vụ trả về {len(predictions)} dự đoán; ứng dụng chấp nhận {len(accepted)} "
+        f"dự đoán với ngưỡng {float(confidence_threshold):.0%}."
+    )
     if unknown_classes:
-        note += " Có nhãn không phải aphid nên đã bỏ qua: " + ", ".join(sorted(unknown_classes)) + "."
+        note += " Có nhãn khác 'aphid' nên đã bỏ qua: " + ", ".join(sorted(unknown_classes)) + "."
     if not accepted:
-        note += " Không có đối tượng rệp nào vượt ngưỡng tin cậy đã chọn."
+        if not predictions:
+            note += " Máy chủ không trả về dự đoán nào ở ngưỡng này. Hãy thử ảnh cận cảnh, rõ nét hoặc kiểm tra trực tiếp cùng ảnh trên trang Roboflow."
+        else:
+            note += " Các dự đoán trả về không đạt điều kiện nhãn/khung/độ tin cậy của ứng dụng."
     mean_conf = float(sum(accepted) / len(accepted)) if accepted else None
     return len(accepted), mean_conf, annotated, note
 
@@ -1379,7 +1391,7 @@ elif page == "Phân tích ảnh rệp":
                 replicate = st.number_input("Lần lặp", 1, 999, 1, key="aphid_rep")
                 time_hours = st.selectbox("Thời điểm", [0, 6, 12, 24, 48, 72], key="aphid_time")
             image_stage = st.selectbox("Ảnh thuộc giai đoạn", ["Trước xử lý", "Sau xử lý"], key="aphid_stage")
-            conf = st.slider("Ngưỡng tin cậy hiển thị", 0.10, 0.90, 0.25, 0.05, key="aphid_conf")
+            conf = st.slider("Ngưỡng tin cậy (thấp hơn = dễ phát hiện hơn, nhưng có thể tăng nhận nhầm)", 0.05, 0.90, 0.10, 0.05, key="aphid_conf")
             backend = st.radio(
                 "Chọn nguồn AI",
                 ["Roboflow Universe – mô hình có sẵn", "YOLO riêng – best.pt"],
